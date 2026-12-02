@@ -92,7 +92,7 @@ input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--a
 @media (max-width:580px){.grid{grid-template-columns:1fr}}
 .day{--dc:var(--accent);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;min-height:200px;min-width:0}
 .day.today{border-color:var(--dc);box-shadow:0 0 0 1px var(--dc)}
-.day.past{opacity:.7}
+.day.past{opacity:.85}
 .dh{display:flex;justify-content:space-between;align-items:baseline}
 .dh b{font-weight:600;font-size:14px;display:flex;align-items:center;gap:7px}
 .dh b::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--dc)}
@@ -103,8 +103,8 @@ input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--a
 .tasks{flex:1;display:flex;flex-direction:column;gap:2px;margin-top:10px}
 .task{display:flex;align-items:flex-start;gap:9px;padding:6px 7px;border-radius:8px;cursor:pointer;transition:background .15s}
 .task:hover{background:var(--subtle)}
-.task span{flex:1;word-break:break-word}
-.task.done span{text-decoration:line-through;color:var(--muted)}
+.task>span:not(.acts){flex:1;min-width:0;word-break:break-word}
+.task.done>span:not(.acts){text-decoration:line-through;color:var(--muted)}
 .task input{appearance:none;width:17px;height:17px;border-radius:5px;border:1.5px solid var(--muted);flex:none;margin:1px 0 0;cursor:pointer;display:grid;place-content:center;background:var(--surface);transition:.15s}
 .task input:checked{background:var(--ok);border-color:var(--ok)}
 .task input:checked::after{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
@@ -134,6 +134,32 @@ input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--a
 .clktotal{margin-top:12px;font-size:14px;min-height:20px}
 .clktotal b{font-size:18px;font-weight:600}
 .muted{color:var(--muted);font-size:13px}
+.dside,.dmain{display:contents}
+.grid.rows{display:flex;flex-direction:column;gap:10px}
+.grid.rows .day{flex-direction:row;gap:24px;min-height:0;padding:14px 16px}
+.grid.rows .dside{display:block;width:170px;flex:none}
+.grid.rows .dmain{display:block;flex:1;min-width:0}
+.grid.rows .tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 18px;margin-top:0;align-content:start}
+.grid.rows .add{max-width:380px;margin-top:8px}
+@media (max-width:700px){.grid.rows .day{flex-direction:column;gap:10px}.grid.rows .dside{width:auto}}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--muted);padding:7px 12px;font:500 13px var(--font);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent-soft);color:var(--accent)}
+.dedit{display:flex;gap:6px;padding:4px 0;align-items:center}
+.dedit input{flex:1;min-width:0;padding:7px 10px}
+.btn.sm{padding:6px 11px;font-size:13px}
+.acts{display:contents}
+.grid:not(.rows) .task{position:relative}
+.grid:not(.rows) .acts{display:flex;position:absolute;right:3px;top:3px;background:var(--subtle);border-radius:6px;opacity:0;transition:opacity .15s}
+.grid:not(.rows) .task:hover .acts{opacity:1}
+.grid:not(.rows) .task .tag{display:none}
+.grid:not(.rows) .task.rec>span:not(.acts)::before{content:'↻ ';color:var(--muted)}
+@media (hover:none){.grid:not(.rows) .acts{opacity:1}}
+.grid.rows .tasks .dedit{grid-column:1/-1}
+.grid:not(.rows) .dedit input{flex:1 1 100%}
+.dedit{flex-wrap:wrap}
+.iitem .dedit,.ritem .dedit{flex:1;min-width:220px}
 .sync{height:36px;padding:0 14px;font-size:13px;color:var(--muted);border-radius:99px}
 .sync.on::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px}
 .sync.busy::before{background:var(--muted)}
@@ -147,6 +173,7 @@ dialog input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px 
 .arow .btn{flex:1}
 #authErr{color:var(--danger);font-size:13px;min-height:18px;margin-top:8px}
 .alink{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;margin-top:12px;padding:0;text-decoration:underline}
+@media (max-width:700px){.seg{display:none}.range{white-space:nowrap;font-size:13px}#thisWeek{white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -207,6 +234,7 @@ dialog input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px 
   <div class="nav">
     <button class="btn" id="prev" aria-label="Previous week">←</button>
     <div class="range" id="range"></div>
+    <div class="seg" role="group" aria-label="Week layout"><button data-view="rows">Rows</button><button data-view="cols">Columns</button></div>
     <button class="btn" id="thisWeek">This week</button>
     <button class="btn" id="next" aria-label="Next week">→</button>
   </div>
@@ -259,7 +287,8 @@ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 S=S||{};
 S.tasks=S.tasks||[];S.routines=S.routines||[];S.done=S.done||{};S.daily=S.daily||[];S.dailyDone=S.dailyDone||{};S.clock=S.clock||{};
 let offset=0,chosen=new Set([0,1,2,3,4]);
-let selDs=null,followToday=true,lastToday=null;
+let selDs=null,followToday=true,lastToday=null,editingDaily=null,editDraft='',editKey=null,editText='';
+let view='rows';try{view=localStorage.getItem('my-week-view')||'rows'}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.onPlannerSave&&window.onPlannerSave()};
 window.planner={get:()=>S,set:n=>{S=n;S.tasks=S.tasks||[];S.routines=S.routines||[];S.done=S.done||{};S.daily=S.daily||[];S.dailyDone=S.dailyDone||{};S.clock=S.clock||{};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}};
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -294,6 +323,7 @@ function streak(){
 }
 
 function render(){
+  if(editKey){const[k,id]=editKey.split(':');if(!(k==='t'?S.tasks:S.routines).some(x=>x.id===id))editKey=null}
   const now=new Date(),todayStr=fmt(now),mon=mondayOf(now,offset);
   document.getElementById('sub').textContent=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const sun=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6);
@@ -306,26 +336,30 @@ function render(){
     const ck=S.clock[ds],du=dur(ck),dy=dailyFor(ds);if(du)wh+=du;
     const lines=[];if(dy.n)lines.push(`<span class="${dy.d===dy.n?'ok':''}">Daily ${dy.d}/${dy.n}</span>`);if(ck&&ck.in)lines.push(`<span>${ck.out?ck.in+'–'+ck.out+' · '+hm(du):'In at '+ck.in}</span>`);
     const cls=ds===todayStr?'today':ds<todayStr?'past':'';
-    html+=`<div class="day ${cls}" data-date="${ds}" style="--dc:var(--d${i})">
+    html+=`<div class="day ${cls}" data-date="${ds}" style="--dc:var(--d${i})"><div class="dside">
       <div class="dh" data-seld="${ds}" title="Open this day's checklist and clock"><b>${DAYS[i]}</b><small>${d.getDate()} ${d.toLocaleDateString('en-GB',{month:'short'})}</small></div>
       <div class="dmeta"><span>${s.n?`${s.d} of ${s.n} done`:'No tasks'}</span>${s.n&&s.d===s.n?'<span class="done-badge">✓ Complete</span>':''}</div>
       ${lines.length?`<div class="dsum">${lines.join('')}</div>`:''}
-      <div class="tasks">${items.length?items.map(it=>`
-        <label class="task ${it.done?'done':''}" ${it.kind==='t'?`draggable="true" data-tid="${it.id}"`:''}>
+      </div><div class="dmain">
+      <div class="tasks">${items.length?items.map(it=>editKey===it.kind+':'+it.id?editBox():`
+        <label class="task ${it.done?'done':''} ${it.kind==='r'?'rec':''}" ${it.kind==='t'?`draggable="true" data-tid="${it.id}"`:''}>
           <input type="checkbox" data-kind="${it.kind}" data-id="${it.id}" ${it.done?'checked':''}>
           <span>${esc(it.text)}</span>
-          ${it.kind==='r'?'<em class="tag">recurring</em>':`<button class="x" data-back="${it.id}" title="Move back to inbox">↩</button><button class="x" data-del="${it.id}" title="Delete">×</button>`}
+          ${it.kind==='r'?`<em class="tag">recurring</em><span class="acts"><button class="x" data-edit="r:${it.id}" title="Edit recurring task (changes every day)">✎</button></span>`:`<span class="acts"><button class="x" data-edit="t:${it.id}" title="Edit">✎</button><button class="x" data-back="${it.id}" title="Move back to inbox">↩</button><button class="x" data-del="${it.id}" title="Delete">×</button></span>`}
         </label>`).join(''):'<div class="empty">Nothing planned</div>'}</div>
       <form class="add"><input placeholder="Add task…" maxlength="100"><button aria-label="Add">+</button></form>
-    </div>`;
+    </div></div>`;
   }
-  document.getElementById('grid').innerHTML=html;
+  const gridEl=document.getElementById('grid');gridEl.className='grid'+(view==='rows'?' rows':'');
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===view));
+  gridEl.innerHTML=html;
 
   const inbox=S.tasks.filter(t=>!t.date);
-  document.getElementById('ilist').innerHTML=inbox.length?inbox.map(t=>`
+  document.getElementById('ilist').innerHTML=inbox.length?inbox.map(t=>editKey==='t:'+t.id?`<div class="iitem">${editBox()}</div>`:`
     <div class="iitem" draggable="true" data-tid="${t.id}">
       <span>${esc(t.text)}</span>
       <div class="assign">${wk.map((ds,i)=>`<button class="${ds===todayStr?'tdy':''}" data-assign="${t.id}|${ds}" title="Assign to ${DAYS[i]}">${DAYS[i]}</button>`).join('')}</div>
+      <button class="x" data-edit="t:${t.id}" title="Edit">✎</button>
       <button class="x" data-del="${t.id}" title="Delete">×</button>
     </div>`).join('')+`<div class="hint">Tasks are assigned to the week shown below. Use the arrows to plan other weeks.</div>`
     :'<div class="empty">Inbox is empty</div>';
@@ -339,11 +373,12 @@ function render(){
   document.getElementById('streak').textContent=streak();
   document.getElementById('hoursStat').textContent=wh?hm(wh):'0h';
   renderDaily(todayStr);
+  if(editKey){const ed=document.getElementById('iedit');if(ed){ed.focus();ed.setSelectionRange(ed.value.length,ed.value.length)}}
 
   document.getElementById('chips').innerHTML=DAYS.map((n,i)=>`<span class="chip ${chosen.has(i)?'on':''}" data-chip="${i}">${n}</span>`).join('');
   document.getElementById('rlist').innerHTML=S.routines.length?S.routines.map(r=>`
-    <div class="ritem"><span>${esc(r.text)}</span><small>${r.days.length===7?'Every day':r.days.map(i=>DAYS[i]).join(', ')}</small>
-    <button class="x" data-delr="${r.id}" title="Remove">×</button></div>`).join(''):'<div class="empty">No recurring tasks yet</div>';
+    <div class="ritem">${editKey==='r:'+r.id?editBox():`<span>${esc(r.text)}</span>`}<small>${r.days.length===7?'Every day':r.days.map(i=>DAYS[i]).join(', ')}</small>
+    <button class="x" data-edit="r:${r.id}" title="Edit">✎</button><button class="x" data-delr="${r.id}" title="Remove">×</button></div>`).join(''):'<div class="empty">No recurring tasks yet</div>';
 }
 
 function renderDaily(todayStr){
@@ -355,13 +390,25 @@ function renderDaily(todayStr){
   const items=dailyItems(selDs),st=dailyFor(selDs);
   document.getElementById('dprog').textContent=st.n?st.d+' / '+st.n:'';
   document.getElementById('dbar').style.width=(st.n?st.d/st.n*100:0)+'%';
-  document.getElementById('dlist').innerHTML=items.length?items.map(x=>{const dn=!!S.dailyDone[selDs+'|'+x.id];return `
+  document.getElementById('dlist').innerHTML=items.length?items.map(x=>{
+    if(x.id===editingDaily)return `
+    <div class="dedit">
+      <input type="text" id="dedit" value="${esc(editDraft)}" maxlength="100" aria-label="Edit task">
+      <button class="btn primary sm" type="button" data-savee="1">Save</button>
+      <button class="btn sm" type="button" data-cancele="1">Cancel</button>
+    </div>`;
+    const dn=!!S.dailyDone[selDs+'|'+x.id];return `
     <label class="task ${dn?'done':''}">
       <input type="checkbox" data-daily="${x.id}" ${dn?'checked':''}>
       <span>${esc(x.text)}</span>
+      <button class="x" data-editd="${x.id}" title="Edit">✎</button>
       <button class="x" data-deld="${x.id}" title="Remove from daily list">×</button>
     </label>`}).join(''):`<div class="empty">${S.daily.length?'Nothing on the list for this day.':'No daily tasks yet. Add the things you do every day below.'}</div>`;
 
+  if(editingDaily){
+    if(!items.some(x=>x.id===editingDaily))editingDaily=null;
+    else{const ed=document.getElementById('dedit');if(ed){ed.focus();ed.setSelectionRange(ed.value.length,ed.value.length)}}
+  }
   const c=S.clock[selDs]||{},du=dur(c);
   let tot='';
   if(du!==null)tot=`<b>${hm(du)}</b> worked${toMin(c.out)<toMin(c.in)?' <span class="muted">(overnight)</span>':''}`;
@@ -425,6 +472,21 @@ document.addEventListener('click',e=>{
   else if(t.dataset.back){e.preventDefault();const k=S.tasks.find(x=>x.id===t.dataset.back);if(k){k.date=null;k.done=false;save();render()}}
   else if(t.dataset.delr){S.routines=S.routines.filter(x=>x.id!==t.dataset.delr);save();render()}
   else if(t.dataset.chip){const i=+t.dataset.chip;chosen.has(i)?chosen.delete(i):chosen.add(i);render()}
+  else if(t.dataset.edit){
+    e.preventDefault();
+    const[k,id]=t.dataset.edit.split(':');
+    const o=(k==='t'?S.tasks:S.routines).find(x=>x.id===id);
+    if(o){editingDaily=null;editKey=t.dataset.edit;editText=o.text;render();const ed=document.getElementById('iedit');if(ed)ed.select()}
+  }
+  else if(t.dataset.savei){saveItemEdit()}
+  else if(t.dataset.cancelei){editKey=null;render()}
+  else if(t.dataset.editd){
+    e.preventDefault();
+    const it=S.daily.find(x=>x.id===t.dataset.editd);
+    if(it){editKey=null;editingDaily=it.id;editDraft=it.text;render();const ed=document.getElementById('dedit');if(ed)ed.select()}
+  }
+  else if(t.dataset.savee){saveEdit()}
+  else if(t.dataset.cancele){editingDaily=null;render()}
   else if(t.dataset.deld){
     e.preventDefault();
     const it=S.daily.find(x=>x.id===t.dataset.deld);
@@ -442,6 +504,45 @@ document.addEventListener('click',e=>{
   }
 });
 
+function editBox(){
+  return `<div class="dedit">
+    <input type="text" id="iedit" value="${esc(editText)}" maxlength="100" aria-label="Edit task">
+    <button class="btn primary sm" type="button" data-savei="1">Save</button>
+    <button class="btn sm" type="button" data-cancelei="1">Cancel</button>
+  </div>`;
+}
+function saveItemEdit(){
+  const v=((document.getElementById('iedit')||{}).value||'').trim();
+  const[k,id]=(editKey||':').split(':');
+  const o=(k==='t'?S.tasks:S.routines).find(x=>x.id===id);
+  editKey=null;
+  if(o&&v)o.text=v.slice(0,100);
+  save();render();
+}
+document.addEventListener('keydown',e=>{
+  if(e.target.id!=='iedit')return;
+  if(e.key==='Enter'){e.preventDefault();saveItemEdit()}
+  else if(e.key==='Escape'){editKey=null;render()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='iedit')editText=e.target.value});
+function saveEdit(){
+  const v=(document.getElementById('dedit')||{}).value;
+  const it=S.daily.find(x=>x.id===editingDaily);
+  editingDaily=null;
+  if(it&&v&&v.trim())it.text=v.trim().slice(0,100);
+  save();render();
+}
+document.addEventListener('keydown',e=>{
+  if(e.target.id!=='dedit')return;
+  if(e.key==='Enter'){e.preventDefault();saveEdit()}
+  else if(e.key==='Escape'){editingDaily=null;render()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='dedit')editDraft=e.target.value});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-view]');if(!b)return;
+  view=b.dataset.view;try{localStorage.setItem('my-week-view',view)}catch(_){}
+  render();
+});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-seld]');if(!el)return;
   selDs=el.dataset.seld;followToday=selDs===fmt(new Date());render();
